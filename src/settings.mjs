@@ -23,12 +23,16 @@ function httpURL(raw, message, allowLoopback) {
 
 export function validSettings(input, playPort) {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      Object.keys(input).some(key => !['source','alias','player','enabled'].includes(key)) ||
+      Object.keys(input).some(key => !['source','alias','player','enabled','sourceName'].includes(key)) ||
       typeof input.enabled !== 'boolean') throw new Error('应用设置格式无效');
   for (const key of ['source','alias','player']) {
     if (typeof input[key] !== 'string') throw new Error('应用地址格式无效');
   }
-  const result = {source:'',alias:'',player:'',enabled:input.enabled};
+  const sourceName = input.sourceName ?? '';
+  if (typeof sourceName !== 'string' || sourceName.length > 50 || /[\x00-\x1f\x7f]/.test(sourceName)) {
+    throw new Error('直播源名称须在 50 字以内');
+  }
+  const result = {source:'',alias:'',player:'',enabled:input.enabled,sourceName:sourceName.trim()};
   if (input.source) {
     const url = httpURL(input.source,'直播源须是本机或局域网的 HTTP(S) M3U 地址',true);
     if (!/\.m3u8?$/i.test(url.pathname)) throw new Error('直播源应指向 .m3u 或 .m3u8 文件');
@@ -54,17 +58,19 @@ export function loadState(home) {
   try {
     const data = JSON.parse(readFileSync(path,'utf8'));
     if (!isPort(data.playPort)) throw new Error('播放端口无效');
-    return { path, playPort:data.playPort, settings:validSettings(data.settings,data.playPort) };
+    const revision = data.revision ?? 1;
+    if (!Number.isSafeInteger(revision) || revision < 1 || ![undefined,2].includes(data.schemaVersion)) throw new Error('设置版本无效');
+    return { path, revision, playPort:data.playPort, settings:validSettings(data.settings,data.playPort) };
   } catch (error) {
     if (error.code !== 'ENOENT') throw new Error('无法读取应用设置，请检查设置文件');
-    return {path,playPort:0,settings:{source:'',alias:'',player:'',enabled:false}};
+    return {path,revision:1,playPort:0,settings:{source:'',alias:'',player:'',enabled:false,sourceName:''}};
   }
 }
 
 export function saveState(state) {
   const temp = `${state.path}.${randomUUID()}.tmp`;
   try {
-    writeFileSync(temp,JSON.stringify({playPort:state.playPort,settings:state.settings})+'\n',{mode:0o600,flag:'wx'});
+    writeFileSync(temp,JSON.stringify({schemaVersion:2,revision:state.revision,playPort:state.playPort,settings:state.settings})+'\n',{mode:0o600,flag:'wx'});
     renameSync(temp,state.path);
   } finally { rmSync(temp,{force:true}); }
 }

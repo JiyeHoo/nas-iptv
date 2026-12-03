@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>电视直播订阅 · 产品原型</title>
+<style>
+:root{color-scheme:dark;--bg:#101718;--panel:#162121;--raised:#1b2a29;--edge:#2e4442;--text:#eef6f1;--dim:#a2b7b0;--mint:#a4ecd3;--ink:#10332a;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box} [hidden]{display:none!important} body{margin:0;background:var(--bg);color:var(--text)}
+button,input{font:inherit} button{cursor:pointer} button:disabled{cursor:default;opacity:.5} a{color:var(--mint)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+header{border-bottom:1px solid var(--edge);background:#132020}.bar{max-width:1380px;margin:auto;min-height:76px;padding:8px clamp(16px,4vw,48px);display:flex;gap:25px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:750;white-space:nowrap}.brand i{width:32px;height:27px;border:1px solid #94ead2;border-radius:6px;color:var(--mint);display:grid;place-items:center;font-size:17px;font-style:normal}
+nav,.filters,.actions,.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nav,.filter,.btn,.fav{border:1px solid transparent;background:transparent;color:var(--dim);border-radius:8px;padding:7px 11px;min-height:36px;font-weight:600}.nav:hover,.filter:hover,.btn:hover,.fav:hover{background:var(--raised);color:var(--text)}.nav[aria-current=page],.filter[aria-pressed=true]{background:#28473f;color:#c9f8e5}.btn{border-color:var(--edge);color:var(--text);background:#192827}.btn.primary{background:var(--mint);color:var(--ink);border-color:var(--mint)}.btn.primary:hover{background:#c5f7e5}.btn.danger{color:#ffadab}
+.flag{font-size:12px;color:var(--dim);white-space:nowrap}.page{max-width:1380px;margin:auto;padding:28px clamp(16px,4vw,48px) 24px}.page-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:15px}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,32px);line-height:1.2;letter-spacing:-.025em} h2{font-size:18px}h3{font-size:15px} .muted{color:var(--dim)}
+.watch-grid,.settings-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:17px;align-items:start}.settings-grid{grid-template-columns:minmax(228px,.33fr) minmax(0,1fr)}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:13px;overflow:hidden;padding:19px;min-width:0}.card+.card{margin-top:15px}.card p,.card ol{margin-top:8px}.card ol{padding-left:23px}.card li+li{margin-top:6px}.player{padding:0}.stage{aspect-ratio:16/9;background:#101e24;position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden}.stage canvas{width:100%;height:100%;inset:0;position:absolute;object-fit:cover}.stage:fullscreen{width:100%;height:100%;aspect-ratio:auto}.stage:fullscreen canvas{object-fit:contain}.surface{position:absolute;inset:0;background:linear-gradient(0deg,#0818178a,transparent 37%,#0b1d2247);pointer-events:none}.display-chip{position:absolute;top:14px;left:14px;background:#102825d9;padding:4px 8px;border-radius:6px;color:#d7eae2;font-size:12px}.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#1425279c;animation:appear .14s both;padding:15px}.overlay>div{display:grid;gap:9px;justify-items:center}.overlay h3{font-size:clamp(17px,2vw,23px)}.spinner{display:inline-block;width:24px;height:24px;border:2px solid #527369;border-top-color:var(--mint);border-radius:100%;animation:spin .7s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@keyframes appear{from{opacity:0}to{opacity:1}}
+.watch-grid>.card+.card{margin-top:0}
+.meta{padding:16px 17px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}.meta h2{line-height:1.2;margin-bottom:4px}.live{color:var(--mint);font-size:13px}.warn{color:#f5c29a}.search,.field input{width:100%;font:inherit;color:var(--text);background:#101918;border:1px solid var(--edge);border-radius:8px;padding:9px;min-width:0}.field{display:block;font-weight:620;margin-top:13px}.field input{margin-top:5px}.list-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:11px}.filters{margin:7px 0}.channel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px;padding:4px;border-top:1px solid var(--edge)}.channel:first-child{border-top:0}.channel.on{background:#233c35;border-radius:8px;border-color:transparent}.pick{width:100%;display:flex;align-items:center;gap:9px;text-align:left;min-width:0;border:0;color:var(--text);background:transparent;padding:8px 5px;border-radius:6px}.pick:hover{background:#28443d}.channel-mark{width:29px;height:26px;flex:none;border-radius:6px;display:grid;place-items:center;background:#29413f;color:#bce8d9;font-size:12px}.pick small{display:block;color:var(--dim)}.fav{font-size:18px;color:#a7dccc}.favorites-star{color:#f5d484}.list-empty{padding:17px 4px;color:var(--dim)}
+.menu{display:grid;gap:7px}.menu button{text-align:left}.menu button[aria-current=page]{color:var(--mint);background:#233c35}.form-actions,.statusline,.card .actions{margin-top:15px}.statusline{background:#20362f;color:#c1ecd9;border-radius:8px;padding:8px 11px}.statusline.error{background:#462e2a;color:#ffd1b8}.h-line{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.help{font-size:13px}.pill{font-size:12px;padding:3px 9px;border-radius:20px;background:#253630;color:var(--mint)}
+.footer{padding-top:12px;margin-top:23px;border-top:1px solid var(--edge);display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;color:var(--dim);font-size:12px}.footer .btn{font-size:12px}.footer label,.choice{display:flex;align-items:center;gap:6px}.choice{margin-top:13px} input[type=checkbox]{accent-color:var(--mint)}
+dialog{border:1px solid var(--edge);background:var(--panel);color:var(--text);border-radius:12px;max-width:min(410px,calc(100% - 24px));padding:19px}dialog::backdrop{background:#060e0dc5}dialog p{margin-top:8px}
+@media(max-width:970px){.watch-grid{grid-template-columns:minmax(0,1fr) minmax(240px,310px)}}
+@media(max-width:720px){.bar{display:grid;gap:7px;padding-top:13px;justify-content:stretch}.bar nav{justify-content:space-between}.bar>.flag{display:none}.page{padding-top:15px}.watch-grid,.settings-grid{grid-template-columns:1fr;gap:13px}.settings-grid .menu{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px}.settings-grid .menu .nav{text-align:center;padding:4px}.card{padding:14px}.player{padding:0}.meta{padding:12px}.transport{gap:6px}.transport .btn{min-height:42px;padding:6px 8px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand"><i aria-hidden="true">▷</i>电视直播订阅</div><nav aria-label="应用导航"><button class="nav" data-page="watch">看电视</button><button class="nav" data-page="tv">电视接入</button><button class="nav" data-page="settings">设置</button></nav><span class="flag">交互原型</span></div></header>
+<main class="page"><div id="screen"></div>
+<p id="announcement" role="status" aria-live="polite" hidden></p>
+<footer class="footer"><span>演示设置</span><label><input id="simulate-failure" type="checkbox"> 模拟取流失败</label><button class="btn" data-action="reset">模拟首次安装</button><a href="requirements.md">产品需求</a><a href="technical-design.md">技术方案</a></footer>
+</main>
+<dialog id="confirm"><form method="dialog"><h2>关闭电视订阅</h2><p class="muted">电视将停止从原地址读取节目。网页仍然可看。</p><div class="actions"><button class="btn" value="cancel" autofocus>取消</button><button class="btn danger" value="confirm">关闭订阅</button></div></form></dialog>
+<script>
+const channels=[
+  {name:'城市资讯',group:'资讯',mark:'城',colors:['#082832','#096174','#70c8ad']},
+  {name:'山海纪实',group:'纪实',mark:'山',colors:['#0e2739','#385c87','#b9b6e3']},
+  {name:'自然观察',group:'纪实',mark:'自',colors:['#112a29','#316951','#ade092']},
+  {name:'运动现场',group:'体育',mark:'运',colors:['#10342f','#18896c','#9dc78a']},
+  {name:'音乐现场',group:'综艺',mark:'乐',colors:['#26213a','#694e7d','#d191ad']},
+  {name:'家常厨房',group:'生活',mark:'食',colors:['#322b24','#945542','#f6b581']},
+];
+const screen=document.querySelector('#screen');
+const dialog=document.querySelector('#confirm');
+const announcement=document.querySelector('#announcement');
+const demoLink='http://192.0.2.20:8080/openclaw/apps/iptv-play/all.m3u';
+const initial=()=>({page:'watch',section:'source',source:true,sourceText:'http://127.0.0.1:8767/all.m3u',active:0,mode:'idle',filter:'全部',query:'',favorites:new Set([1]),tv:false,linked:false,checked:false,silent:false,showRecent:true,msg:'',error:false});
+let state=initial(), playTimer, animation;
+const names={watch:'看电视',tv:'电视接入',settings:'设置'};
+const modes={idle:'选择频道开始观看',loading:'正在连接',live:'正在直播',paused:'已暂停',error:'这个频道暂时无法播放'};
+const sections={source:'直播源',prefs:'播放偏好',diagnostics:'运行状态'};
+const button=(label,action,kind='',extra='')=>`<button class="btn ${kind}" data-action="${action}" ${extra}>${label}</button>`;
+const note=(text,err=false)=>`<p class="statusline${err?' error':''}" role="status">${text}</p>`;
+const title=(text,side='')=>`<div class="page-title"><h1 tabindex="-1">${text}</h1>${side?`<span class="flag">${side}</span>`:''}</div>`;
+
+function list() {
+  const items=channels.map((entry,i)=>({entry,i})).filter(({entry,i})=>{
+    const matches=entry.name.includes(state.query)||entry.group.includes(state.query);
+    return matches&&(state.filter==='收藏'?state.favorites.has(i):state.filter==='全部'||entry.group===state.filter);
+  });
+  return items.length?items.map(({entry,i})=>`<div class="channel${i===state.active?' on':''}"><button class="pick" data-action="select" data-index="${i}" ${i===state.active?'aria-current="true"':''}><span class="channel-mark" aria-hidden="true">${entry.mark}</span><span>${entry.name}<small>${entry.group}</small></span></button><button class="fav ${state.favorites.has(i)?'favorites-star':''}" aria-label="收藏${entry.name}" aria-pressed="${state.favorites.has(i)}" data-action="favorite" data-index="${i}">${state.favorites.has(i)?'★':'☆'}</button></div>`).join(''):'<p class="list-empty">没有匹配的频道。</p>';
+}
+
+function watch() {
+  if (!state.source) return title('看电视')+`<section class="card"><h2>添加直播源</h2><p class="muted">填入已有的 M3U 或 HLS 地址，读取频道后就能选台。</p><div class="actions">${button('添加直播源','add-source','primary')}</div></section>`;
+  const entry=channels[state.active];
+  const overlay=state.mode==='live'?'':`<div class="overlay"><div>${state.mode==='loading'?'<span class="spinner" aria-hidden="true"></span>':''}<h3>${modes[state.mode]}</h3>${state.mode==='error'?'<p class="muted">你可以重试或选择另一个频道。</p>':''}${state.mode==='loading'?'':button(state.mode==='error'?'重试':state.mode==='idle'&&state.showRecent?'继续观看':'播放','start','primary')}</div></div>`;
+  const filters=['全部','收藏',...new Set(channels.map(channel=>channel.group))].map(text=>`<button class="filter" data-action="filter" data-value="${text}" aria-pressed="${state.filter===text}">${text}</button>`).join('');
+  return title('看电视','模拟频道与画面')+`<div class="watch-grid"><section class="card player" aria-label="网页播放器"><div class="stage" id="stage"><canvas id="picture" width="960" height="540" aria-label="模拟节目画面"></canvas><div class="surface"></div><span class="display-chip">示例信号</span>${overlay}</div><div class="meta"><div><h2>${entry.name}</h2><p class="${state.mode==='live'?'live':state.mode==='error'?'warn':'muted'}">${modes[state.mode]}</p></div><div class="transport">${button('上一台','previous')}${button(state.mode==='live'?'暂停':'播放',state.mode==='live'?'pause':'start')}${button('下一台','next')}${button(state.silent?'取消静音':'静音','mute','',`aria-pressed="${state.silent}"`)}${button('全屏','fullscreen')}</div></div></section><section class="card" aria-labelledby="channel-heading"><div class="list-header"><h2 id="channel-heading">频道</h2><span class="flag">${channels.length} 路</span></div><input class="search" id="search" placeholder="搜索频道" aria-label="搜索频道"><div class="filters">${filters}</div><div id="channels" class="channel-list">${list()}</div></section></div>`;
+}
+
+function television() {
+  const outcome=state.checked?note('节目列表可读取，请在电视上选台确认出画。'):'';
+  let action='';
+  if (!state.source) action=`<p class="muted">先添加一个直播源，电视才能读取频道。</p><div class="actions">${button('添加直播源','add-source','primary')}</div>`;
+  else if (state.tv) action=`<label class="field">局域网订阅地址<input id="subscription" readonly value="${demoLink}"></label><div class="actions">${button('复制订阅地址','copy','primary')}${button('检测订阅','check-tv')}${button('关闭订阅','close-tv','danger')}</div>${outcome}`;
+  else action=`<p class="muted">电视与 NAS 在同一家庭网络时，播放器可以直接订阅。</p><div class="actions">${state.linked?button('开启电视订阅','enable-tv','primary'):button('开始接入','guide-tv','primary')}</div>`;
+  return title('电视接入')+`<div class="watch-grid"><div><section class="card"><div class="h-line"><h2>局域网电视订阅</h2><span class="pill">${state.tv?'已开启':'未开启'}</span></div>${action}${state.msg?note(state.msg,state.error):''}</section><section class="card" id="tv-guide" ${state.guide?'':'hidden'}><h2>关联播放端口</h2><ol><li>在 NAS 应用中心打开「接入已有网页」。</li><li>填写播放端口 <strong>53243</strong> 和短标识 <strong>iptv-play</strong>。</li><li>选择「使用应用自带的登录页」，只开启局域网。</li><li>回来确认入口可用后开启订阅。</li></ol><div class="actions">${button('模拟已完成关联','link-tv','primary')}</div></section></div><section class="card"><h2>在电视上添加</h2><ol><li>让电视和 NAS 连到同一个家庭网络。</li><li>在 IPTV 播放器打开「添加网络订阅」。</li><li>粘贴 M3U 地址，加载列表后选台。</li></ol></section></div>`;
+}
+
+function settings() {
+  const menu=Object.entries(sections).map(([id,text])=>`<button class="nav" data-action="section" data-value="${id}" ${state.section===id?'aria-current="page"':''}>${text}</button>`).join('');
+  let content;
+  if(state.section==='source') content=`<h2>直播源</h2><label class="field">M3U 或 HLS 地址<input id="source" type="url" placeholder="http://127.0.0.1:8767/all.m3u"></label><p class="muted help">使用自己已有的 NAS 或局域网直播源。</p><details class="statusline"><summary>已有网关应用前缀</summary><label class="field">原应用地址<input placeholder="http://192.0.2.20:8080/openclaw/apps/ysp-live/"></label></details><div class="actions">${button('读取频道','check-source')}${button('保存并看电视','save-source','primary')}</div>`;
+  else if(state.section==='prefs') content=`<h2>播放偏好</h2><label class="choice"><input type="checkbox" id="pref-silent" ${state.silent?'checked':''}>打开时静音</label><label class="choice"><input type="checkbox" id="pref-recent" ${state.showRecent?'checked':''}>显示上次观看</label><p class="muted help">偏好保存在此浏览器。</p>`;
+  else content=`<h2>运行状态</h2><p class="muted">直播源 ${state.source?'已配置':'待配置'}，电视订阅 ${state.tv?'已开启':'未开启'}。</p><p class="muted">${state.source?'示例目录包含 6 路频道。':'添加直播源后，可以在这里确认节目列表是否可读。'}</p>`;
+  return title('设置')+`<div class="settings-grid"><section class="card menu" aria-label="设置菜单">${menu}</section><section class="card">${content}${state.msg?note(state.msg,state.error):''}</section></div>`;
+}
+
+function paint(canvas) {
+  cancelAnimationFrame(animation);
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const colors=channels[state.active].colors;
+  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(t=0) {
+    const phase=state.mode==='live'&&motion?t/2200:0;
+    const sky=ctx.createLinearGradient(0,0,960,540);
+    sky.addColorStop(0,colors[0]);sky.addColorStop(.6,colors[1]);sky.addColorStop(1,colors[0]);
+    ctx.fillStyle=sky;ctx.fillRect(0,0,960,540);
+    for(let band=0;band<6;band++){
+      ctx.beginPath();ctx.moveTo(0,540);
+      for(let x=0;x<=970;x+=9){const y=288+band*36+Math.sin(x/180+band*.75+phase*.22)*47+Math.sin(x/73+band)*18;ctx.lineTo(x,y)}
+      ctx.lineTo(960,540);ctx.closePath();ctx.globalAlpha=.23+band*.07;ctx.fillStyle=band%2?colors[2]:colors[0];ctx.fill();
+    }
+    ctx.globalAlpha=1;ctx.fillStyle='#edfff8';ctx.font='600 44px sans-serif';ctx.fillText(channels[state.active].name,64,223);
+    ctx.font='19px sans-serif';ctx.fillStyle='#d4ede3';ctx.fillText('直播画面演示',66,261);
+    if(state.mode==='live'&&motion)animation=requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+function render(focus=false) {
+  screen.innerHTML=({watch,tv:television,settings})[state.page]();
+  for(const item of document.querySelectorAll('[data-page]')){
+    if(item.dataset.page===state.page)item.setAttribute('aria-current','page');
+    else item.removeAttribute('aria-current');
+  }
+  if(document.querySelector('#search'))document.querySelector('#search').value=state.query;
+  if(document.querySelector('#source'))document.querySelector('#source').value=state.sourceText;
+  paint(document.querySelector('#picture'));
+  if(focus)screen.querySelector('h1')?.focus();
+}
+
+function go(page) {
+  if(state.page==='watch'&&page!=='watch'){clearTimeout(playTimer);state.mode='idle'}
+  state.page=page;state.msg='';state.error=false;render(true);
+}
+function play(index=state.active) {
+  const fromList=document.activeElement?.matches('.pick');
+  function refresh() {
+    render();
+    if(fromList)document.querySelector(`.pick[data-index="${index}"]`)?.focus({preventScroll:true});
+  }
+  clearTimeout(playTimer);state.active=index;state.mode='loading';refresh();
+  playTimer=setTimeout(()=>{state.mode=document.querySelector('#simulate-failure').checked?'error':'live';refresh();},470);
+}
+function say(text){announcement.hidden=false;announcement.textContent=text}
+async function copy() {
+  try {await navigator.clipboard.writeText(demoLink);state.msg='已复制演示订阅地址。';render();}
+  catch{const input=document.querySelector('#subscription');input.focus();input.select();say('已选中地址，可手动复制。')}
+}
+function checkSource(save) {
+  const input=document.querySelector('#source');state.sourceText=input.value.trim();
+  let valid;try{const u=new URL(state.sourceText);valid=/^https?:$/.test(u.protocol)&&/\.m3u8?$/i.test(u.pathname)}catch{}
+  state.error=!valid;
+  if(!valid){state.msg='请输入有效的 M3U 或 HLS 地址。';render();return}
+  if(save){state.source=true;state.mode='idle';go('watch');return}
+  state.msg='模拟检测通过，可读取 6 路频道。';render();
+}
+
+document.addEventListener('click',event=>{
+  const target=event.target.closest('button');if(!target)return;
+  if(target.dataset.page){go(target.dataset.page);return}
+  const index=Number(target.dataset.index);
+  switch(target.dataset.action){
+    case 'select':play(index);break;
+    case 'start':play();break;
+    case 'previous':play((state.active+channels.length-1)%channels.length);break;
+    case 'next':play((state.active+1)%channels.length);break;
+    case 'pause':clearTimeout(playTimer);state.mode='paused';render();break;
+    case 'mute':state.silent=!state.silent;render();break;
+    case 'fullscreen':document.querySelector('#stage')?.requestFullscreen?.().catch(()=>say('当前浏览器无法打开全屏。'));break;
+    case 'filter':state.filter=target.dataset.value;render();break;
+    case 'favorite':if(state.favorites.has(index))state.favorites.delete(index);else state.favorites.add(index);render();document.querySelector(`[data-action="favorite"][data-index="${index}"]`)?.focus();break;
+    case 'add-source':state.section='source';go('settings');break;
+    case 'section':state.section=target.dataset.value;state.msg='';render();break;
+    case 'check-source':checkSource(false);break;
+    case 'save-source':checkSource(true);break;
+    case 'guide-tv':state.guide=true;render();document.querySelector('#tv-guide')?.scrollIntoView({block:'nearest'});break;
+    case 'link-tv':state.linked=true;state.guide=false;render();break;
+    case 'enable-tv':state.tv=true;render();break;
+    case 'check-tv':state.checked=true;render();break;
+    case 'close-tv':dialog.returnValue='';dialog.showModal();break;
+    case 'copy':copy();break;
+    case 'reset':clearTimeout(playTimer);state=initial();state.source=false;state.sourceText='';render(true);break;
+  }
+});
+dialog.addEventListener('close',()=>{if(dialog.returnValue==='confirm'){state.tv=false;state.checked=false;render()}});
+document.addEventListener('input',event=>{
+  if(event.target.id==='search'){state.query=event.target.value;document.querySelector('#channels').innerHTML=list()}
+  if(event.target.id==='pref-silent')state.silent=event.target.checked;
+  if(event.target.id==='pref-recent')state.showRecent=event.target.checked;
+});
+document.addEventListener('keydown',event=>{
+  if(!event.target.matches('.pick')||!['ArrowDown','ArrowUp'].includes(event.key))return;
+  const buttons=[...document.querySelectorAll('.pick')];
+  const next=buttons.indexOf(event.target)+(event.key==='ArrowDown'?1:-1);
+  event.preventDefault();
+  buttons[(next+buttons.length)%buttons.length]?.focus();
+});
+render();
+</script>
+</body>
+</html>

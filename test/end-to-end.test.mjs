@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, get } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ async function fixture(t) {
   const home = await mkdtemp(join(tmpdir(),'nas-iptv-test-'));
   t.after(()=>rm(home,{recursive:true,force:true}));
   const source = createServer((req,res)=>{
-    if(req.url==='/all.m3u') return res.end(`#EXTM3U\n#EXTINF:-1 group-title="广播,电视",新闻频道\n${alias}news.m3u8\n#EXTINF:-1,其他站点\nhttps://example.invalid/live.m3u8\n`);
+    if(req.url==='/all.m3u') return res.end(`#EXTM3U\n#EXTINF:-1 group-title="广播,电视",新闻频道\n${alias}news.m3u8\n#EXTINF:-1,原始流\n/raw.ts\n#EXTINF:-1,其他站点\nhttps://example.invalid/live.m3u8\n`);
     if(req.url==='/news.m3u8') return res.end('#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:5,\n/openclaw/apps/ysp-live/live-segment.ts?id=internal\n');
     if(req.url==='/live-segment.ts?id=internal' && req.headers.range==='bytes=1-2') {
       return res.writeHead(206,{'Content-Type':'video/mp2t','Content-Range':'bytes 1-2/4'}).end('23');
@@ -48,7 +48,8 @@ async function fixture(t) {
       } catch (error) { reject(error); }
     }).once('error',reject);
   });
-  return {app,options,management,play,source:`http://127.0.0.1:${source.address().port}/all.m3u`};
+  const web=(path,headers={})=>fetch(origin+path,{headers:{Connection:'close',...headers}});
+  return {app,options,management,play,web,source:`http://127.0.0.1:${source.address().port}/all.m3u`};
 }
 
 test('Relay management enables a LAN subscription and only serves mapped media resources',async t=>{
@@ -84,15 +85,57 @@ test('Relay management enables a LAN subscription and only serves mapped media r
   assert.equal((await play('/'+segment)).status,404);
 });
 
-test('saved playback port and settings survive a restart',async t=>{
+test('a v1.0 settings file preserves its playback port and settings on upgrade',async t=>{
   const {app,options,source,management}=await fixture(t);
   const settings={source,alias,player:published,enabled:true};
   assert.equal((await management('check',{...settings,source:source.replace('all.m3u','missing.m3u')})).status,502);
   assert.equal((await management('settings',settings)).status,200);
   app.close();
+  const filename=join(options.home,'settings.json');
+  const legacy=JSON.parse(await readFile(filename,'utf8'));
+  await writeFile(filename,JSON.stringify({playPort:legacy.playPort,settings}));
   const next=await start(options);
   t.after(next.close);
   assert.equal(next.playPort,app.playPort);
   assert.equal((await management()).status,200);
   assert.equal((await (await management()).json()).url,published+'all.m3u');
+});
+
+test('Web uses relative HLS addresses and is independent of token-free TV playback',async t=>{
+  const {source,management,play,web}=await fixture(t);
+  const settings={source,alias,player:published,enabled:false};
+  assert.equal((await management('settings',settings)).status,200);
+  assert.equal((await play('/all.m3u')).status,404);
+
+  const shell=await web(root+'/watch');
+  assert.match(shell.headers.get('content-security-policy'),/media-src 'self' blob:/);
+  assert.match(await shell.text(),/<video[^>]+playsinline/);
+  assert.equal((await web(root+'/hls.min.js')).status,200);
+  assert.equal((await web(root+'/api/channels',{'Sec-Fetch-Site':'cross-site'})).status,404);
+  const listing=await (await web(root+'/api/channels')).json();
+  assert.equal(listing.skipped,1);
+  const [news,raw]=listing.channels;
+  assert.equal(news.group,'广播,电视');
+  assert.equal(raw.tvOnly,true);
+  assert.doesNotMatch(JSON.stringify(listing),/http:/);
+  assert.equal((await web(root+'/api/watch/channel/'+raw.id+'.m3u8')).status,415);
+
+  const channelPath=root+'/api/watch/channel/'+news.id+'.m3u8';
+  const hls=await (await web(channelPath)).text();
+  assert.match(hls,/#EXT-X-MAP:URI="\.\.\/media\//);
+  const resource=hls.split('\n').find(line=>line.startsWith('../media/'));
+  const servedPath=new URL(resource,'http://localhost'+channelPath).pathname;
+  const segment=await web(servedPath,{Range:'bytes=1-2'});
+  assert.equal(segment.status,206);
+  assert.equal(await segment.text(),'23');
+
+  const changed=await management('settings',{...settings,source:source.replace('all.m3u','missing.m3u')},2);
+  assert.equal(changed.status,502);
+  assert.equal((await (await management()).json()).source,source);
+  assert.equal((await management('settings',{...settings,enabled:true},2)).status,200);
+  assert.equal((await play('/all.m3u')).status,200);
+  assert.equal((await play(resource.slice(2),{Range:'bytes=1-2'})).status,404);
+  assert.equal((await management('settings',settings,3)).status,200);
+  assert.equal((await play('/all.m3u')).status,404);
+  assert.equal((await web(servedPath,{Range:'bytes=1-2'})).status,206);
 });

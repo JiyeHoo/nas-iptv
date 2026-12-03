@@ -20,7 +20,7 @@ jobs:
       - name: Smoke test the archive
         run: |
           work=$(mktemp -d)
-          tar -czf "$work/app.tar.gz" bin src LICENSE
+          tar -czf "$work/app.tar.gz" bin src package.json LICENSE LICENSE.hls.js LICENSE.Apache-2.0
           tar -xzf "$work/app.tar.gz" -C "$work"
           "$work/bin/nas-iptv.mjs" --host 127.0.0.1 --port 18790 --mount /openclaw/apps/nas-iptv --home "$work/state" &
           pid=$!

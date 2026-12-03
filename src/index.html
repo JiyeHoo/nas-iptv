@@ -3,60 +3,146 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
   <title>电视直播订阅</title>
   <link rel="stylesheet" href="./app.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+<header class="header">
+  <div class="bar">
+    <a class="brand" href="./watch"><span class="mark" aria-hidden="true">▷</span>电视直播订阅</a>
+    <nav aria-label="应用导航">
+      <a data-page="watch" href="./watch" aria-current="page">看电视</a>
+      <a data-page="tv" href="./tv">电视接入</a>
+      <a data-page="settings" href="./settings">设置</a>
+    </nav>
+  </div>
+</header>
 <main>
-  <header class="title">
-    <span class="mark" aria-hidden="true">▷</span>
-    <div><h1>电视直播订阅</h1><p>把现有直播源接到家里的电视和盒子。</p></div>
-  </header>
-  <noscript>请在浏览器中启用 JavaScript 后打开应用。</noscript>
-  <p class="status" id="feedback" role="status">正在读取设置…</p>
-  <div class="grid" hidden id="workspace">
-    <section aria-labelledby="settings-title">
-      <h2 id="settings-title">直播源</h2>
-      <form id="settings">
-        <label for="source">M3U 或 HLS 地址</label>
-        <input id="source" type="url" placeholder="http://127.0.0.1:8767/all.m3u" maxlength="2048">
-        <p class="hint">填写已运行的本机或局域网直播源。来自其他站点的频道会被跳过。</p>
-        <details>
-          <summary>已有网关应用前缀</summary>
-          <label for="alias">源清单已经使用应用中心链接时填写</label>
-          <input id="alias" type="url" placeholder="http://192.168.1.20:8080/openclaw/apps/ysp-live/" maxlength="2048">
-        </details>
-        <div class="rule"></div>
-        <label for="player">电视入口</label>
-        <input id="player" type="url" placeholder="http://192.168.1.20:8080/openclaw/apps/iptv-play/" maxlength="2048">
-        <p class="hint">填写「接入已有网页」生成的局域网应用地址。</p>
-        <label class="switch"><input id="enabled" type="checkbox"> 开启局域网电视订阅</label>
-        <div class="actions"><button class="primary" type="submit">保存设置</button><button id="check" type="button">检测直播源</button></div>
-      </form>
-    </section>
-    <div class="right">
-      <section aria-labelledby="sub-title">
-        <div class="section-title"><h2 id="sub-title">电视订阅</h2><span class="badge" id="state">未开启</span></div>
-        <p class="hint" id="disabled">完成入口配置并开启后，在电视播放器中添加这里的 M3U 地址。</p>
-        <div id="link-box" hidden>
-          <label for="link">订阅地址</label>
-          <input id="link" readonly aria-readonly="true">
-          <div class="actions"><button class="primary" id="copy" type="button">复制订阅地址</button></div>
-          <p class="hint">电视与 NAS 处于同一家庭网络时，可直接粘贴地址并选台。</p>
+  <p id="app-status" class="notice" role="status">正在读取应用设置…</p>
+  <section id="page-watch" aria-labelledby="watch-heading" hidden>
+    <h1 id="watch-heading" tabindex="-1">看电视</h1>
+    <div class="card welcome" id="watch-empty" hidden>
+      <h2>添加直播源</h2>
+      <p>接入已有的本机或局域网 M3U 源，加载频道后即可观看。</p>
+      <button type="button" class="primary" id="watch-add">添加直播源</button>
+    </div>
+    <div class="watch-grid" id="watch-grid" hidden>
+      <div class="card player">
+        <div class="stage" id="stage">
+          <video id="video" playsinline preload="none" aria-label="直播播放器"></video>
+          <div id="cover" class="cover">
+            <div>
+              <span class="spinner" id="spinner" aria-hidden="true" hidden></span>
+              <h2 id="play-label">选一个频道开始观看</h2>
+              <p id="play-message" role="status"></p>
+              <div class="actions">
+                <button id="cover-play" class="primary" type="button" hidden>继续观看</button>
+                <a id="cover-tv" data-page="tv" href="./tv" hidden>电视接入</a>
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
-      <section aria-labelledby="access-title">
-        <h2 id="access-title">首次设置电视入口</h2>
-        <ol>
-          <li>打开<a href="/openclaw/console/">应用中心</a>的「接入已有网页」。</li>
-          <li>端口填写 <code id="play-port"></code>，短标识可用 <code>iptv-play</code>。</li>
-          <li>选择「使用应用自带的登录页」，只开启局域网，关闭手机入口。</li>
-          <li>把生成的局域网应用地址粘贴到「电视入口」。</li>
-        </ol>
+        <div class="transport">
+          <div><h2 id="current-name">直播播放器</h2><p id="current-state" class="muted" aria-live="polite"></p></div>
+          <div class="actions" aria-label="播放控制">
+            <button type="button" id="previous" aria-label="上一台">上一台</button>
+            <button type="button" id="play">播放</button>
+            <button type="button" id="next" aria-label="下一台">下一台</button>
+            <button type="button" id="mute" aria-pressed="false">静音</button>
+            <input type="range" id="volume" min="0" max="100" value="100" aria-label="播放音量">
+            <button type="button" id="fullscreen">全屏</button>
+          </div>
+        </div>
+      </div>
+      <section class="card channels" aria-labelledby="channel-heading">
+        <div class="section-top"><h2 id="channel-heading">频道</h2><span id="channel-count" class="muted"></span></div>
+        <label class="sr-only" for="search">搜索频道</label>
+        <input id="search" type="search" placeholder="搜索频道">
+        <div class="filters" id="filters" aria-label="频道分组"></div>
+        <p id="catalog-status" class="muted" role="status"></p>
+        <button type="button" id="refresh-channels" hidden>刷新频道</button>
+        <ul id="channel-list" aria-label="频道列表"></ul>
       </section>
     </div>
-  </div>
+  </section>
+  <section id="page-tv" aria-labelledby="tv-heading" hidden>
+    <h1 id="tv-heading" tabindex="-1">电视接入</h1>
+    <div class="two-column">
+      <section class="card">
+        <div class="section-top"><h2>局域网电视订阅</h2><span class="pill" id="tv-state">未开启</span></div>
+        <p class="muted">在同一家庭网络里的电视播放器，直接添加订阅地址。</p>
+        <div id="tv-link-box" hidden>
+          <label for="subscription">M3U 订阅地址</label>
+          <input id="subscription" readonly>
+          <div class="actions">
+            <button type="button" class="primary" id="copy-link">复制订阅地址</button>
+            <button type="button" id="test-tv">检测订阅</button>
+            <button type="button" class="danger" id="disable-tv">关闭订阅</button>
+          </div>
+        </div>
+        <form id="tv-form" hidden>
+          <label for="player">局域网电视入口</label>
+          <input type="url" id="player" maxlength="2048" placeholder="http://192.168.1.20:8080/openclaw/apps/iptv-play/">
+          <div class="actions"><button class="primary" type="submit">开启电视订阅</button></div>
+        </form>
+        <p class="notice" id="tv-feedback" role="status" hidden></p>
+      </section>
+      <aside class="card">
+        <h2>首次设置电视入口</h2>
+        <ol>
+          <li>去<a href="/openclaw/console/">应用中心</a>打开「接入已有网页」。</li>
+          <li>填播放端口 <code id="play-port"></code> <button id="copy-port" type="button" class="small">复制端口</button>，短标识可用 <code>iptv-play</code>。</li>
+          <li>选择「使用应用自带的登录页」，只开启局域网，关闭手机入口。</li>
+          <li>把生成的局域网地址填到「局域网电视入口」。</li>
+        </ol>
+      </aside>
+    </div>
+  </section>
+  <section id="page-settings" aria-labelledby="settings-heading" hidden>
+    <h1 id="settings-heading" tabindex="-1">设置</h1>
+    <div class="two-column settings-layout">
+      <nav class="card settings-nav" aria-label="设置菜单">
+        <button type="button" data-settings="source" aria-current="page">直播源</button>
+        <button type="button" data-settings="prefs">播放偏好</button>
+        <button type="button" data-settings="health">运行状态</button>
+      </nav>
+      <section class="card" id="settings-source">
+        <h2>直播源</h2>
+        <form id="source-form">
+          <label for="source-name">来源名称</label>
+          <input id="source-name" maxlength="50" placeholder="家庭直播源">
+          <label for="source">M3U 或 HLS 地址</label>
+          <input id="source" type="url" required maxlength="2048" placeholder="http://127.0.0.1:8767/all.m3u">
+          <p class="muted small-text">使用本机或局域网已有的直播源。</p>
+          <details>
+            <summary>已有网关应用前缀</summary>
+            <label for="alias">源清单已经使用应用中心链接时填写</label>
+            <input id="alias" type="url" maxlength="2048" placeholder="http://192.168.1.20:8080/openclaw/apps/ysp-live/">
+          </details>
+          <div class="actions"><button class="primary" type="submit">保存并看电视</button><button id="check-source" type="button">读取频道</button></div>
+          <p id="source-feedback" class="notice" role="status" hidden></p>
+        </form>
+      </section>
+      <section class="card" id="settings-prefs" hidden>
+        <h2>播放偏好</h2>
+        <label class="choice"><input type="checkbox" id="pref-muted">打开时静音</label>
+        <label class="choice"><input type="checkbox" id="pref-recent">显示上次观看</label>
+        <p class="muted">偏好和收藏保存在此浏览器。</p>
+      </section>
+      <section class="card" id="settings-health" hidden>
+        <h2>运行状态</h2>
+        <p id="health-source" class="muted"></p>
+        <p id="health-updated" class="muted"></p>
+        <p id="health-tv" class="muted"></p>
+        <button type="button" id="health-refresh">检查直播源</button>
+        <p id="health-feedback" class="notice" role="status" hidden></p>
+      </section>
+    </div>
+  </section>
 </main>
+<dialog id="confirm-tv"><form method="dialog"><h2>关闭电视订阅</h2><p>电视会停止取流，网页仍可播放。</p><div class="actions"><button value="cancel" autofocus>取消</button><button class="danger" value="confirm">关闭订阅</button></div></form></dialog>
+<noscript>请启用 JavaScript 后打开应用。</noscript>
 </body>
 </html>
