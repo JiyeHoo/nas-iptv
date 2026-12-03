@@ -33,9 +33,12 @@ async function fixture(t) {
   const app=await start(options);
   t.after(app.close);
   const origin=`http://127.0.0.1:${app.adminPort}`;
-  const management=(action='settings',settings,revision=1,originHeader=origin)=>fetch(`${origin}${root}/api/${action}`,settings ? {
-    method:'POST',headers:{Origin:originHeader,'Content-Type':'application/json'},body:JSON.stringify({settings,revision}),
-  } : {});
+  const management=(action='settings',settings,revision=1,originHeader=origin)=>{
+    const headers = {Connection:'close'};
+    if (!settings) return fetch(`${origin}${root}/api/${action}`,{headers});
+    return fetch(`${origin}${root}/api/${action}`,{method:'POST',headers:{...headers,Origin:originHeader,'Content-Type':'application/json'},
+      body:JSON.stringify({settings,revision})});
+  };
   const play=(path,headers={})=>new Promise((resolve,reject)=>{
     get({host:'127.0.0.1',port:app.playPort,path,headers:{Host:lanHost,...headers}},async res=>{
       try {
