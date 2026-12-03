@@ -1,0 +1,28 @@
+name: Verify Linux app
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: npm test
+      - name: Smoke test the archive
+        run: |
+          work=$(mktemp -d)
+          tar -czf "$work/app.tar.gz" bin src LICENSE
+          tar -xzf "$work/app.tar.gz" -C "$work"
+          "$work/bin/nas-iptv.mjs" --host 127.0.0.1 --port 18790 --mount /openclaw/apps/nas-iptv --home "$work/state" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 4 --retry-connrefused --max-time 3 --fail --silent http://127.0.0.1:18790/openclaw/apps/nas-iptv/readyz

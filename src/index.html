@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>电视直播订阅</title>
+  <link rel="stylesheet" href="./app.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<main>
+  <header class="title">
+    <span class="mark" aria-hidden="true">▷</span>
+    <div><h1>电视直播订阅</h1><p>把现有直播源接到家里的电视和盒子。</p></div>
+  </header>
+  <noscript>请在浏览器中启用 JavaScript 后打开应用。</noscript>
+  <p class="status" id="feedback" role="status">正在读取设置…</p>
+  <div class="grid" hidden id="workspace">
+    <section aria-labelledby="settings-title">
+      <h2 id="settings-title">直播源</h2>
+      <form id="settings">
+        <label for="source">M3U 或 HLS 地址</label>
+        <input id="source" type="url" placeholder="http://127.0.0.1:8767/all.m3u" maxlength="2048">
+        <p class="hint">填写已运行的本机或局域网直播源。来自其他站点的频道会被跳过。</p>
+        <details>
+          <summary>已有网关应用前缀</summary>
+          <label for="alias">源清单已经使用应用中心链接时填写</label>
+          <input id="alias" type="url" placeholder="http://192.168.1.20:8080/openclaw/apps/ysp-live/" maxlength="2048">
+        </details>
+        <div class="rule"></div>
+        <label for="player">电视入口</label>
+        <input id="player" type="url" placeholder="http://192.168.1.20:8080/openclaw/apps/iptv-play/" maxlength="2048">
+        <p class="hint">填写「接入已有网页」生成的局域网应用地址。</p>
+        <label class="switch"><input id="enabled" type="checkbox"> 开启局域网电视订阅</label>
+        <div class="actions"><button class="primary" type="submit">保存设置</button><button id="check" type="button">检测直播源</button></div>
+      </form>
+    </section>
+    <div class="right">
+      <section aria-labelledby="sub-title">
+        <div class="section-title"><h2 id="sub-title">电视订阅</h2><span class="badge" id="state">未开启</span></div>
+        <p class="hint" id="disabled">完成入口配置并开启后，在电视播放器中添加这里的 M3U 地址。</p>
+        <div id="link-box" hidden>
+          <label for="link">订阅地址</label>
+          <input id="link" readonly aria-readonly="true">
+          <div class="actions"><button class="primary" id="copy" type="button">复制订阅地址</button></div>
+          <p class="hint">电视与 NAS 处于同一家庭网络时，可直接粘贴地址并选台。</p>
+        </div>
+      </section>
+      <section aria-labelledby="access-title">
+        <h2 id="access-title">首次设置电视入口</h2>
+        <ol>
+          <li>打开<a href="/openclaw/console/">应用中心</a>的「接入已有网页」。</li>
+          <li>端口填写 <code id="play-port"></code>，短标识可用 <code>iptv-play</code>。</li>
+          <li>选择「使用应用自带的登录页」，只开启局域网，关闭手机入口。</li>
+          <li>把生成的局域网应用地址粘贴到「电视入口」。</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>
