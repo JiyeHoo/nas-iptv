@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { Transform } from 'node:stream';
+import { isLocalSource, isPublicSource } from './source-address.mjs';
+import { publicRequest } from './public-upstream.mjs';
 
 const mime = 'application/vnd.apple.mpegurl; charset=utf-8';
 const maxPlaylistBytes = 1024 * 1024;
@@ -20,28 +22,33 @@ export class PlaybackError extends Error {
   }
 }
 
-async function getUpstream(url, context, {method='GET',range,timeout=15_000}={}) {
+async function getUpstream(url, scope, context, {method='GET',range,timeout=15_000}={}) {
   const headersTimer = new AbortController();
   const timer = setTimeout(()=>headersTimer.abort(new DOMException('Timed out','TimeoutError')),timeout);
   timer.unref();
   const signal = AbortSignal.any([context.signal,headersTimer.signal]);
   try {
-    const response = await fetch(url,{method,signal,redirect:'error',headers:range ? {Range:range} : {}});
+    const result = scope.public
+      ? await publicRequest(url,{method,range,signal})
+      : {url,response:await fetch(url,{method,signal,redirect:'error',headers:range ? {Range:range} : {}})};
+    const {response} = result;
     if (!response.ok && response.status !== 416) {
       await response.body?.cancel();
       throw new PlaybackError('直播源响应 HTTP '+response.status,502,'SOURCE_HTTP');
     }
-    return response;
+    return result;
   } catch (error) {
     if (error instanceof PlaybackError) throw error;
-    if (error.name === 'TimeoutError') throw new PlaybackError('直播源响应超时',504,'SOURCE_TIMEOUT');
+    if (error.code === 'SOURCE_ADDRESS_BLOCKED') throw new PlaybackError('公网直播源不能访问本机或局域网地址',502,error.code);
+    if (headersTimer.signal.aborted || error.name === 'TimeoutError') throw new PlaybackError('直播源响应超时',504,'SOURCE_TIMEOUT');
     throw new PlaybackError('直播源暂时无法访问',502,'SOURCE_UNREACHABLE');
   } finally { clearTimeout(timer); }
 }
 
-async function readPlaylist(url, context) {
+async function readPlaylist(url, scope, context) {
   const timeout = AbortSignal.timeout(15_000);
-  const response = await getUpstream(url,{signal:AbortSignal.any([context.signal,timeout])});
+  const result = await getUpstream(url,scope,{signal:AbortSignal.any([context.signal,timeout])});
+  const {response} = result;
   const data = [];
   let bytes = 0;
   try {
@@ -57,7 +64,7 @@ async function readPlaylist(url, context) {
   }
   const text = Buffer.concat(data).toString('utf8').replace(/^\ufeff/,'');
   if (!/^#EXTM3U(?:[\s\r\n]|$)/.test(text)) throw new PlaybackError('直播源没有返回有效的 M3U 清单',502,'PLAYLIST_INVALID');
-  return text;
+  return {text,url:result.url};
 }
 
 // This timer measures time between bytes, rather than limiting the lifetime of a live response.
@@ -74,7 +81,8 @@ export function mediaIdleTimer() {
   return stream;
 }
 
-function resourceURL(ref,base,source,alias) {
+function resourceURL(ref,base,scope) {
+  const {source,alias} = scope;
   if (!ref || ref.length > 8192 || /[\x00-\x20\x7f\\]/.test(ref)) return null;
   let url;
   try { url = new URL(ref,base); } catch { return null; }
@@ -84,7 +92,9 @@ function resourceURL(ref,base,source,alias) {
     if (path.startsWith('/')) return null;
     url = new URL('/'+path+url.search,source.origin);
   }
-  if (url.origin !== source.origin) return null;
+  if (scope.public) {
+    if (!['http:','https:'].includes(url.protocol) || !isPublicSource(url.hostname)) return null;
+  } else if (url.origin !== source.origin) return null;
   if (hlsExtensions.test(url.pathname)) return {url,kind:'playlist'};
   if (mediaExtensions.test(url.pathname)) return {url,kind:'media'};
   return null;
@@ -101,7 +111,8 @@ function keyOf(kind,url) {
   return createHash('sha256').update(kind+'\n'+url.href).digest('base64url').slice(0,32);
 }
 
-function parseCatalog(text,source,alias) {
+function parseCatalog({text,url},scope) {
+  const {source} = scope;
   const next = new Map();
   let skipped = 0;
   if (/^#EXT-X-(?:TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE):/m.test(text)) {
@@ -113,19 +124,19 @@ function parseCatalog(text,source,alias) {
       if (!line) continue;
       if (/^#EXTINF:/i.test(line)) label = channelLabels(line);
       if (line.startsWith('#')) continue;
-      const target = resourceURL(line,source,source,alias);
+      const target = resourceURL(line,url,scope);
       if (target && next.size < maxChannels) next.set(keyOf(target.kind,target.url),{...target,...label});
       else skipped++;
       label = channelLabels('');
     }
   }
-  if (!next.size) throw new PlaybackError('清单没有可播放的同源频道',502,'PLAYLIST_EMPTY');
+  if (!next.size) throw new PlaybackError('清单没有可识别的播放地址',502,'PLAYLIST_EMPTY');
   return {entries:next,count:next.size,skipped};
 }
 
 export function createCatalog({source:address,alias:prefix}) {
   const source = new URL(address);
-  const alias = prefix ? new URL(prefix) : null;
+  const scope = {source,alias:prefix ? new URL(prefix) : null,public:!isLocalSource(source.hostname)};
   const lifecycle = new AbortController();
   let last;
   let lastError;
@@ -139,8 +150,8 @@ export function createCatalog({source:address,alias:prefix}) {
     if (lastError && now-lastAttempt < errorTtl) return last ? Promise.resolve(last) : Promise.reject(lastError);
     if (last && !lastError && now-updatedAt < catalogTtl) return Promise.resolve(last);
     lastAttempt = now;
-    pending = readPlaylist(source,lifecycle).then(text=>{
-      last = parseCatalog(text,source,alias);
+    pending = readPlaylist(source,scope,lifecycle).then(playlist=>{
+      last = parseCatalog(playlist,scope);
       updatedAt = Date.now();
       lastError = undefined;
       return last;
@@ -159,7 +170,7 @@ export function createCatalog({source:address,alias:prefix}) {
   });
 
   return {
-    source,alias,refresh,diagnostic,
+    scope,refresh,diagnostic,
     async directory() {
       try {
         const {entries,count,skipped} = await refresh();
@@ -172,7 +183,7 @@ export function createCatalog({source:address,alias:prefix}) {
 }
 
 export function createMedia(catalog,{player,base}) {
-  const {source,alias} = catalog;
+  const {scope} = catalog;
   const isWeb = !player;
   const resources = new Map();
   const lifecycle = new AbortController();
@@ -183,8 +194,8 @@ export function createMedia(catalog,{player,base}) {
   };
 
   function signResource(ref,upstream,from) {
-    const target = resourceURL(ref,upstream,source,alias);
-    if (!target) throw new PlaybackError('清单包含外部或不支持的媒体地址',502,'MEDIA_UNSUPPORTED');
+    const target = resourceURL(ref,upstream,scope);
+    if (!target) throw new PlaybackError('清单包含不支持的媒体地址',502,'MEDIA_UNSUPPORTED');
     const id = keyOf((isWeb?'web:':'tv:')+target.kind,target.url);
     resources.delete(id);
     resources.set(id,{...target,until:Date.now()+resourceTtl});
@@ -226,8 +237,9 @@ export function createMedia(catalog,{player,base}) {
         throw new PlaybackError('媒体地址已失效，请刷新订阅',404,'MEDIA_EXPIRED');
       }
       if (isWeb && type === 'channel' && target.kind !== 'playlist') throw new PlaybackError('此频道请用电视播放器观看',415,'TV_ONLY');
-      if (target.kind === 'media') return { response:await getUpstream(target.url,context,{...context,timeout:20_000}) };
-      return {mime,body:rewriteHls(await readPlaylist(target.url,context),target.url,from)};
+      if (target.kind === 'media') return getUpstream(target.url,scope,context,{...context,timeout:20_000});
+      const playlist = await readPlaylist(target.url,scope,context);
+      return {mime,body:rewriteHls(playlist.text,playlist.url,from)};
     }
   };
 }

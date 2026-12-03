@@ -25,7 +25,7 @@
     <h1 id="watch-heading" tabindex="-1">看电视</h1>
     <div class="card welcome" id="watch-empty" hidden>
       <h2>添加直播源</h2>
-      <p>接入已有的本机或局域网 M3U 源，加载频道后即可观看。</p>
+      <p>粘贴 M3U 或 M3U8 订阅地址，加载频道后即可观看。</p>
       <button type="button" class="primary" id="watch-add">添加直播源</button>
     </div>
     <div class="watch-grid" id="watch-grid" hidden>
@@ -114,8 +114,8 @@
           <label for="source-name">来源名称</label>
           <input id="source-name" maxlength="50" placeholder="家庭直播源">
           <label for="source">M3U 或 HLS 地址</label>
-          <input id="source" type="url" required maxlength="2048" placeholder="http://127.0.0.1:8767/all.m3u">
-          <p class="muted small-text">使用本机或局域网已有的直播源。</p>
+          <input id="source" type="url" required maxlength="2048" placeholder="https://example.com/live.m3u">
+          <p class="muted small-text">支持公网、本机和局域网的 HTTP(S) 播放清单。GitHub 地址请复制 Raw 链接。</p>
           <details>
             <summary>已有网关应用前缀</summary>
             <label for="alias">源清单已经使用应用中心链接时填写</label>

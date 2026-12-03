@@ -1,23 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { isIPv4 } from 'node:net';
 import { join } from 'node:path';
+import { isLocalSource, isPrivateIPv4, isPublicSource } from './source-address.mjs';
 
 export const appMount = /^\/openclaw\/apps\/[a-z][a-z0-9-]{0,62}$/;
 export const isPort = value => Number.isInteger(value) && value >= 1024 && value <= 65535;
 
-function privateIP(host) {
-  if (!isIPv4(host)) return false;
-  const [a,b] = host.split('.').map(Number);
-  return a === 10 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168;
-}
-
-function httpURL(raw, message, allowLoopback) {
+function httpURL(raw, message, validHost) {
   if (typeof raw !== 'string' || raw.length > 2048 || /[\s\x00-\x1f\x7f\\]/.test(raw)) throw new Error(message);
   let url;
   try { url = new URL(raw); } catch { throw new Error(message); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash ||
-      !(privateIP(url.hostname) || allowLoopback && url.hostname === '127.0.0.1')) throw new Error(message);
+      !validHost(url.hostname)) throw new Error(message);
   return url;
 }
 
@@ -34,7 +28,7 @@ export function validSettings(input, playPort) {
   }
   const result = {source:'',alias:'',player:'',enabled:input.enabled,sourceName:sourceName.trim()};
   if (input.source) {
-    const url = httpURL(input.source,'直播源须是本机或局域网的 HTTP(S) M3U 地址',true);
+    const url = httpURL(input.source,'请输入有效的 HTTP(S) 直播源地址',host=>isLocalSource(host)||isPublicSource(host));
     if (!/\.m3u8?$/i.test(url.pathname)) throw new Error('直播源应指向 .m3u 或 .m3u8 文件');
     if (url.hostname === '127.0.0.1' && Number(url.port) === playPort) throw new Error('直播源不能指向本应用的播放端口');
     result.source = url.href;
@@ -42,11 +36,12 @@ export function validSettings(input, playPort) {
   for (const key of ['alias','player']) {
     if (!input[key]) continue;
     const message = key === 'player' ? '电视入口须是局域网应用转发路径' : '原入口前缀须是局域网应用地址';
-    const url = httpURL(input[key],message,false);
+    const url = httpURL(input[key],message,isPrivateIPv4);
     const prefix = url.pathname.replace(/\/$/,'');
     if (!appMount.test(prefix) || url.search) throw new Error(message);
     result[key] = url.origin + prefix + '/';
   }
+  if (result.alias && result.source && !isLocalSource(new URL(result.source).hostname)) result.alias = '';
   if (result.enabled && (!result.source || !result.player)) throw new Error('开启前请填写直播源和电视入口');
   if (result.enabled && result.alias && result.alias === result.player) throw new Error('原入口前缀和电视入口须使用不同的应用标识');
   return result;

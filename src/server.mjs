@@ -16,6 +16,7 @@ const pages = new Set(['/','/watch','/tv','/settings']);
 const common = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 const csp = "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 const mediaPath = /^\/(channel|media)\/([A-Za-z0-9_-]{32})(?:\.(?:m3u8|ts))?$/;
+const mediaTypes = /^(?:video\/(?:mp2t|mp4)|audio\/(?:aac|mp4|mpeg|mp2t)|text\/vtt)$/i;
 
 function send(req,res,status,body='',type='text/plain; charset=utf-8',extra={}) {
   res.writeHead(status,{...common,'Content-Type':type,'Content-Length':Buffer.byteLength(body),...extra});
@@ -178,7 +179,9 @@ export async function start({host,port,mount,home}) {
       if (!result.response) return send(req,res,200,result.body,result.mime);
       const reply = result.response;
       const headers = {...common,'Content-Type':'application/octet-stream'};
-      for (const key of ['content-type','content-length','accept-ranges','content-range']) {
+      const type = reply.headers.get('content-type')?.split(';',1)[0].trim();
+      if (mediaTypes.test(type)) headers['Content-Type'] = type;
+      for (const key of ['content-length','accept-ranges','content-range']) {
         const value = reply.headers.get(key);
         if (value && !(key === 'content-length' && reply.headers.get('content-encoding'))) headers[key] = value;
       }

@@ -233,7 +233,7 @@ async function configureSource(commit) {
     const body={revision:settings.revision,settings:values(delta)};
     if(!commit){
       const result=await api('check',body);
-      tell('source-feedback', '可读取 '+result.count+' 路同源频道。'+(result.skipped?'已跳过 '+result.skipped+' 条地址。':''));
+      tell('source-feedback', '可读取 '+result.count+' 路频道。'+(result.skipped?'已跳过 '+result.skipped+' 条地址。':''));
     } else {
       settings=await api('settings',body);
       syncSettings();
